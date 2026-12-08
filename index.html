@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="احسب أبعاد ملفات الطباعة بالبكسل مع هامش القص، وافحص دقة صورك محليًا."><title>مقاس الطباعة | MadFeet</title>
+<style>
+:root{color-scheme:light;--ink:#102e29;--muted:#49615b;--line:#cbdcd5;--accent:#daff78;--deep:#123d32}*{box-sizing:border-box}body{margin:0;background:#f1f6f2;color:var(--ink);font:16px/1.65 Tahoma,Arial,sans-serif}main{max-width:960px;padding:30px 18px;margin:auto}header{background:var(--deep);color:white;border-radius:25px;padding:30px 24px;margin-bottom:18px}h1{font-size:clamp(32px,6vw,57px);line-height:1.2;margin:8px 0}h2{font-size:21px;margin:0 0 12px}p{margin:7px 0}.mark{letter-spacing:.14em;font:700 13px monospace;color:var(--accent)}.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:white;border:1px solid var(--line);padding:21px;border-radius:21px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:5px;font-weight:700}input,select,button{font:inherit;color:inherit}input,select{width:100%;min-width:0;padding:8px 10px;border:1px solid #9ab2a8;border-radius:10px;background:white}input[type=file]{font-size:14px}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #1c825f;outline-offset:2px}.muted,small{color:var(--muted)}.output{background:#f0f6f3;padding:11px 14px;margin:8px 0;border-radius:12px}output,bdi{unicode-bidi:isolate}.number{display:block;font:700 clamp(20px,4vw,31px)/1.25 monospace;margin-top:5px;text-align:right;overflow-wrap:anywhere}button{border:1px solid #203e32;border-radius:10px;background:var(--accent);padding:8px 13px;font-weight:700;cursor:pointer;margin-top:7px}button:disabled{opacity:.5;cursor:default}.wide{grid-column:1/-1}footer{font-size:13px;margin:16px 4px;color:var(--muted)}#error{color:#a52228}a{color:#115d48}[hidden]{display:none!important}@media(max-width:680px){.layout{grid-template-columns:1fr}.card{padding:16px}}
+</style></head><body><main>
+<header><span class="mark" dir="ltr">MADFEET / PRINT TOOLS</span><h1>مقاس الطباعة</h1><p>من السنتيمتر إلى البكسل، قبل ما تبعت الملف للمطبعة.</p></header>
+<div class="layout"><section class="card" aria-labelledby="inputs"><h2 id="inputs">١. أدخل المقاس النهائي</h2>
+<div class="fields">
+<label>العرض (سم)<input id="w" type="text" inputmode="decimal" dir="ltr" value="270"></label>
+<label>الارتفاع (سم)<input id="h" type="text" inputmode="decimal" dir="ltr" value="100"></label>
+<label>الدقة المطلوبة (DPI)<input id="dpi" type="text" inputmode="decimal" dir="ltr" value="150"></label>
+<label>هامش القص لكل طرف (مم)<input id="bleed" type="text" inputmode="decimal" dir="ltr" value="0"></label>
+</div><p class="muted"><small>الهامش يُضاف خارج المقاس النهائي على الجهات الأربع. اكتب صفر لو المطبعة لا تطلبه.</small></p><p id="error" role="alert" hidden></p>
+</section>
+<section class="card" aria-labelledby="results"><h2 id="results">٢. مقاسات الملف بالبكسل</h2>
+<div class="output">بعد القص <output id="trim" class="number" dir="ltr">—</output></div>
+<div class="output">شامل هامش القص <output id="full" class="number" dir="ltr">—</output><small id="fullcm"></small></div>
+<button id="copy" type="button">نسخ المقاسات</button><p id="copystatus" role="status"></p></section>
+<section class="card wide" aria-labelledby="photo"><h2 id="photo">٣. افحص دقة صورة عندك (اختياري)</h2>
+<label>اختر صورة من جهازك<input id="image" type="file" accept="image/*"></label><p class="muted"><small>الصورة تتفحص داخل متصفحك؛ لا تُرفع ولا تُحفظ. استخدم JPG، PNG أو WebP لو صيغة الصورة غير مدعومة.</small></p>
+<label>الصورة تغطي<select id="cover"><option value="trim">المقاس بعد القص</option><option value="full">المقاس شامل الهامش</option></select></label>
+<p id="imageResult" role="status">لم يتم اختيار صورة.</p><p id="aspect" class="muted"></p>
+</section></div>
+<footer>الأبعاد بالبكسل مقربة لأقرب عدد صحيح. دقة الصورة الفعلية تُقاس بـ PPI؛ الحساب لا يضيف تفاصيل للصورة ولا يغيّر الملف.</footer>
+</main><script>
+'use strict';
+const by = id => document.getElementById(id);
+const normalize = v => v.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0) % 16)).replace(/[٫,]/g,'.');
+function numeric(v){const n=normalize(v);return /^\d+(?:\.\d+)?$|^\.\d+$/.test(n)?Number(n):NaN;}
+function metrics(w,h,dpi,bleed){
+if(![w,h,dpi,bleed].every(Number.isFinite)||w<=0||h<=0||dpi<=0||bleed<0||w>100000||h>100000||dpi>10000||bleed>10000)throw new Error('أدخل مقاسات ودقة أكبر من صفر، وهامشًا غير سالب، بأرقام ضمن نطاق عملي.');
+const fw=w+bleed/5,fh=h+bleed/5,px=v=>Math.round(v*dpi/2.54);
+const trim=[px(w),px(h)],full=[px(fw),px(fh)];if(trim.some(v=>v<1))throw new Error('المقاس أو الدقة أقل من بكسل واحد.');
+return {trim,full,cm:[w,h],fullcm:[fw,fh],dpi};
+}
+const fmt=new Intl.NumberFormat('en',{maximumFractionDigits:3});
+const show=a=>a.map(v=>fmt.format(v)).join(' × ');
+let current, pixels, fileError='', loading=false, generation=0;
+function imageReport(){
+by('aspect').textContent='';
+if(!pixels){by('imageResult').textContent=fileError||(loading?'جاري قراءة الصورة…':'لم يتم اختيار صورة.');return;}
+const dims=show(pixels)+' px';
+if(!current){by('imageResult').textContent=dims+' | أدخل مقاسًا صحيحًا لحساب الدقة.';return;}
+const target=by('cover').value==='full'?current.fullcm:current.cm;
+const x=pixels[0]*2.54/target[0],y=pixels[1]*2.54/target[1], effective=Math.min(x,y);
+by('imageResult').textContent=dims+' | دقة الصورة التقريبية عند ملء المقاس: '+fmt.format(effective)+' PPI. '+(effective+1e-9>=current.dpi?'تبلغ الدقة المطلوبة.':'أقل من الدقة المطلوبة.');
+if(Math.abs((pixels[0]/pixels[1])/(target[0]/target[1])-1)>0.01)by('aspect').textContent='نسبة أبعاد الصورة مختلفة: عشان تملأ المقاس من غير تشويه، هتحتاج تقص جزءًا منها.';
+}
+function render(){
+by('copystatus').textContent='';
+try{current=metrics(...['w','h','dpi','bleed'].map(id=>numeric(by(id).value)));
+by('trim').textContent=show(current.trim);by('full').textContent=show(current.full);
+by('fullcm').textContent=show(current.fullcm)+' سم';by('error').hidden=true;by('copy').disabled=false;
+}catch(e){current=null;by('error').textContent=e.message;by('error').hidden=false;by('trim').textContent=by('full').textContent='—';by('fullcm').textContent='';by('copy').disabled=true;}
+imageReport();
+}
+['w','h','dpi','bleed'].forEach(id=>by(id).addEventListener('input',render));
+by('cover').addEventListener('change',imageReport);
+by('image').addEventListener('change', async()=>{
+const turn=++generation,file=by('image').files[0];pixels=null;fileError='';loading=!!file;imageReport();if(!file)return;
+const url=URL.createObjectURL(file);
+try{const img=new Image();img.src=url;await img.decode();if(turn===generation)pixels=[img.naturalWidth,img.naturalHeight];}
+catch{if(turn===generation)fileError='تعذرت قراءة الصورة. جرّب JPG أو PNG أو WebP.';}
+finally{URL.revokeObjectURL(url);if(turn===generation){loading=false;imageReport();}}
+});
+by('copy').addEventListener('click',async()=>{
+if(!current)return;
+const t='بعد القص: '+show(current.trim)+' px\nشامل هامش القص: '+show(current.full)+' px\nالدقة المطلوبة: '+fmt.format(current.dpi)+' DPI';
+try{await navigator.clipboard.writeText(t);by('copystatus').textContent='تم النسخ.';}
+catch{const a=document.createElement('textarea');a.value=t;a.style.width='100%';a.setAttribute('aria-label','نص المقاسات');by('copystatus').replaceChildren(a);a.focus();a.select();}
+});render();
+</script></body></html>
